@@ -5,6 +5,7 @@ Command line for the ammeter testing framework.
     python run_ammeter_tests.py list [--ammeter NAME]
     python run_ammeter_tests.py show RUN_ID
     python run_ammeter_tests.py compare RUN_ID RUN_ID [RUN_ID ...]
+    python run_ammeter_tests.py plot RUN_ID
 """
 import argparse
 import socket
@@ -17,6 +18,7 @@ from main import run_circutor_emulator, run_entes_emulator, run_greenlee_emulato
 from src.testing.report import format_comparison, format_result, format_run_list
 from src.testing.result_archive import ArchiveError
 from src.testing.test_framework import AmmeterTestFramework
+from src.testing.visualizer import PlotError
 
 EMULATORS = {
     "greenlee": run_greenlee_emulator,
@@ -51,6 +53,7 @@ def start_emulator(ammeter_type: str, port: int) -> None:
 def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
     plan = framework.create_sampling_plan(args.count, args.duration, args.frequency)
     ammeter_types = [args.ammeter] if args.ammeter else framework.ammeter_types
+    plots_wanted = framework.visualization_enabled
 
     # The emulators print every request. Keep that in a file, so that the reports stay readable.
     framework.log_dir.mkdir(parents=True, exist_ok=True)
@@ -63,6 +66,13 @@ def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
                 results.append(framework.run_test(ammeter_type, plan))
 
     print("\n\n".join(format_result(result) for result in results))
+    if plots_wanted:
+        print("\nPlots:")
+        for result in results:
+            try:
+                print(f"  {framework.create_plot(result)}")
+            except PlotError as error:
+                print(f"  No plot for {result['run_id']}: {error}")
     return 0 if all(result["status"] == "completed" for result in results) else 1
 
 
@@ -85,6 +95,9 @@ def parse_arguments(ammeter_types) -> argparse.Namespace:
 
     compare = commands.add_parser("compare", help="compare archived runs of the same ammeter")
     compare.add_argument("run_ids", nargs="+", metavar="run_id")
+
+    plot = commands.add_parser("plot", help="plot an archived run")
+    plot.add_argument("run_id")
     return parser.parse_args()
 
 
@@ -98,10 +111,12 @@ def main() -> int:
             print(format_run_list(framework.archive.list_runs(args.ammeter)))
         elif args.action == "show":
             print(format_result(framework.archive.load(args.run_id)))
+        elif args.action == "plot":
+            print(framework.create_plot(framework.archive.load(args.run_id)))
         else:
             print(format_comparison(framework.archive.compare(args.run_ids)))
         return 0
-    except (ValueError, RuntimeError, OSError, ArchiveError) as error:
+    except (ValueError, RuntimeError, OSError, ArchiveError, PlotError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
 

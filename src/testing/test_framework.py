@@ -8,9 +8,11 @@ from Ammeters.client import read_current
 
 from ..utils.config import load_config
 from ..utils.logger import TestLogger
+from .consistency import evaluate_consistency, validate_limits
 from .result_analyzer import analyze
 from .result_archive import ResultArchive
 from .sampler import SamplingPlan, collect_samples
+from .visualizer import create_plot, validate_plot_types
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,6 +28,7 @@ class AmmeterTestFramework:
         self.config = load_config(str(PROJECT_ROOT / config_path))
         results_dir = PROJECT_ROOT / self.config["result_management"]["directory"]
         self.log_dir = results_dir / "logs"
+        self.plot_dir = results_dir / "plots"
         self.archive = ResultArchive(results_dir / "runs")
 
     @property
@@ -58,6 +61,8 @@ class AmmeterTestFramework:
             raise ValueError(f"Unknown ammeter {ammeter_type!r}, expected one of: {', '.join(self.ammeter_types)}")
         ammeter = self.config["ammeters"][ammeter_type]
         plan = plan or self.create_sampling_plan()
+        limits = self.config["analysis"]["consistency"]
+        validate_limits(limits)
 
         started_at = datetime.now(timezone.utc)
         run_id = f"{started_at:%Y%m%dT%H%M%SZ}_{ammeter_type}_{uuid.uuid4().hex[:8]}"
@@ -88,6 +93,7 @@ class AmmeterTestFramework:
                     "operating_system": platform.platform(),
                 },
                 "statistics": analyze(values),
+                "consistency": evaluate_consistency(samples, plan.sampling_frequency_hz, limits),
                 "error_count": len(samples) - len(values),
                 "samples": samples,
             }
@@ -96,6 +102,18 @@ class AmmeterTestFramework:
             return result
         finally:
             logger.close()
+
+    @property
+    def visualization_enabled(self) -> bool:
+        """Whether plots are wanted after a run. Invalid plot settings raise a ValueError."""
+        settings = self.config["analysis"]["visualization"]
+        if settings["enabled"]:
+            validate_plot_types(settings["plot_types"])
+        return bool(settings["enabled"])
+
+    def create_plot(self, result: Dict) -> Path:
+        """Plot a new or archived result. Raises PlotError if that is not possible."""
+        return create_plot(result, self.config["analysis"]["visualization"]["plot_types"], self.plot_dir)
 
     @staticmethod
     def _status(valid_count: int, total_count: int) -> str:

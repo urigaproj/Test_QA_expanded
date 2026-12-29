@@ -11,6 +11,21 @@ def _label(metric: str) -> str:
     return metric.replace("_", " ").capitalize()
 
 
+def _format_consistency(consistency: Dict) -> List[str]:
+    labels = {
+        "max_variation": ("Variation", "max"),
+        "min_valid_readings": ("Valid readings", "min"),
+        "max_timing_delay": ("Timing delay", "max"),
+    }
+    lines = [f"{'Consistency':<20}{consistency['verdict'].upper()}"]
+    for name, check in consistency["checks"].items():
+        label, bound = labels[name]
+        value = "n/a" if check["value"] is None else f"{check['value']:.1%}"
+        outcome = "ok" if check["passed"] else "NOT OK"
+        lines.append(f"  {label:<18}{value:<9}({bound} {check['limit']:.1%})  {outcome}")
+    return lines
+
+
 def format_result(result: Dict) -> str:
     """Report of a single test run, identical in layout for every ammeter."""
     metadata = result["metadata"]
@@ -25,6 +40,10 @@ def format_result(result: Dict) -> str:
         f"{'Valid readings':<20}{total - result['error_count']} of {total}",
     ]
     lines += [f"{_label(metric):<20}{_format(result['statistics'][metric])} A" for metric in METRICS]
+
+    # Runs archived before the consistency evaluation was added do not have it.
+    if "consistency" in result:
+        lines += _format_consistency(result["consistency"])
 
     errors = [sample for sample in result["samples"] if sample["error"]]
     if errors:
