@@ -1,0 +1,188 @@
+{
+  "run_id": "20261229T165857Z_greenlee_c31a27ab",
+  "ammeter_type": "greenlee",
+  "status": "completed",
+  "metadata": {
+    "started_at": "2026-12-29T16:58:57.110701+00:00",
+    "finished_at": "2026-12-29T16:58:59.030216+00:00",
+    "port": 5001,
+    "command": "MEASURE_GREENLEE",
+    "sampling": {
+      "measurements_count": 20,
+      "total_duration_seconds": 2,
+      "sampling_frequency_hz": 10
+    },
+    "python_version": "3.12.0",
+    "operating_system": "Windows-11-10.0.26300-SP0"
+  },
+  "statistics": {
+    "mean": 0.23540486955632298,
+    "median": 0.14085621968979883,
+    "standard_deviation": 0.29579248204390934,
+    "minimum": 0.03567393856024845,
+    "maximum": 1.2466795364042271
+  },
+  "consistency": {
+    "verdict": "inconsistent",
+    "checks": {
+      "max_variation": {
+        "value": 1.2565266071232992,
+        "limit": 0.3,
+        "passed": false
+      },
+      "min_valid_readings": {
+        "value": 1.0,
+        "limit": 0.95,
+        "passed": true
+      },
+      "max_timing_delay": {
+        "value": 0.009553998708724531,
+        "limit": 0.1,
+        "passed": true
+      }
+    }
+  },
+  "error_count": 0,
+  "samples": [
+    {
+      "index": 0,
+      "scheduled_seconds": 0.0,
+      "actual_seconds": 8.299946784973145e-06,
+      "current_amperes": 0.10912178360788288,
+      "error": null
+    },
+    {
+      "index": 1,
+      "scheduled_seconds": 0.1,
+      "actual_seconds": 0.10067249997518957,
+      "current_amperes": 0.09919940286932899,
+      "error": null
+    },
+    {
+      "index": 2,
+      "scheduled_seconds": 0.2,
+      "actual_seconds": 0.20067699998617172,
+      "current_amperes": 0.09969883091215526,
+      "error": null
+    },
+    {
+      "index": 3,
+      "scheduled_seconds": 0.3,
+      "actual_seconds": 0.3004559997934848,
+      "current_amperes": 0.17920639451997764,
+      "error": null
+    },
+    {
+      "index": 4,
+      "scheduled_seconds": 0.4,
+      "actual_seconds": 0.40060289995744824,
+      "current_amperes": 0.1004458839761525,
+      "error": null
+    },
+    {
+      "index": 5,
+      "scheduled_seconds": 0.5,
+      "actual_seconds": 0.5004958999343216,
+      "current_amperes": 0.197803180090093,
+      "error": null
+    },
+    {
+      "index": 6,
+      "scheduled_seconds": 0.6,
+      "actual_seconds": 0.6004615998826921,
+      "current_amperes": 0.2885678977921843,
+      "error": null
+    },
+    {
+      "index": 7,
+      "scheduled_seconds": 0.7,
+      "actual_seconds": 0.7007985999807715,
+      "current_amperes": 0.0469928524677795,
+      "error": null
+    },
+    {
+      "index": 8,
+      "scheduled_seconds": 0.8,
+      "actual_seconds": 0.8009553998708725,
+      "current_amperes": 0.03567393856024845,
+      "error": null
+    },
+    {
+      "index": 9,
+      "scheduled_seconds": 0.9,
+      "actual_seconds": 0.9004108998924494,
+      "current_amperes": 0.037111644987046305,
+      "error": null
+    },
+    {
+      "index": 10,
+      "scheduled_seconds": 1.0,
+      "actual_seconds": 1.0007229999173433,
+      "current_amperes": 0.8510331929711102,
+      "error": null
+    },
+    {
+      "index": 11,
+      "scheduled_seconds": 1.1,
+      "actual_seconds": 1.1008219998329878,
+      "current_amperes": 0.22094849869426947,
+      "error": null
+    },
+    {
+      "index": 12,
+      "scheduled_seconds": 1.2,
+      "actual_seconds": 1.200213799951598,
+      "current_amperes": 0.20665713431531282,
+      "error": null
+    },
+    {
+      "index": 13,
+      "scheduled_seconds": 1.3,
+      "actual_seconds": 1.3005652998108417,
+      "current_amperes": 0.08203620836032866,
+      "error": null
+    },
+    {
+      "index": 14,
+      "scheduled_seconds": 1.4,
+      "actual_seconds": 1.4001450999639928,
+      "current_amperes": 0.23894933608795416,
+      "error": null
+    },
+    {
+      "index": 15,
+      "scheduled_seconds": 1.5,
+      "actual_seconds": 1.5003578998148441,
+      "current_amperes": 1.2466795364042271,
+      "error": null
+    },
+    {
+      "index": 16,
+      "scheduled_seconds": 1.6,
+      "actual_seconds": 1.6008752998895943,
+      "current_amperes": 0.29170527183559525,
+      "error": null
+    },
+    {
+      "index": 17,
+      "scheduled_seconds": 1.7,
+      "actual_seconds": 1.7005610999185592,
+      "current_amperes": 0.10857564016296488,
+      "error": null
+    },
+    {
+      "index": 18,
+      "scheduled_seconds": 1.8,
+      "actual_seconds": 1.800386199960485,
+      "current_amperes": 0.0951001067401337,
+      "error": null
+    },
+    {
+      "index": 19,
+      "scheduled_seconds": 1.9,
+      "actual_seconds": 1.9002976999618113,
+      "current_amperes": 0.17259065577171476,
+      "error": null
+    }
+  ]
+}
