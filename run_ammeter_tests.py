@@ -1,0 +1,110 @@
+"""
+Command line for the ammeter testing framework.
+
+    python run_ammeter_tests.py run [--ammeter NAME] [--count N] [--duration S] [--frequency HZ]
+    python run_ammeter_tests.py list [--ammeter NAME]
+    python run_ammeter_tests.py show RUN_ID
+    python run_ammeter_tests.py compare RUN_ID RUN_ID [RUN_ID ...]
+"""
+import argparse
+import socket
+import sys
+import threading
+import time
+from contextlib import redirect_stdout
+
+from main import run_circutor_emulator, run_entes_emulator, run_greenlee_emulator
+from src.testing.report import format_comparison, format_result, format_run_list
+from src.testing.result_archive import ArchiveError
+from src.testing.test_framework import AmmeterTestFramework
+
+EMULATORS = {
+    "greenlee": run_greenlee_emulator,
+    "entes": run_entes_emulator,
+    "circutor": run_circutor_emulator,
+}
+STARTUP_TIMEOUT_SECONDS = 10
+
+
+def is_listening(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("localhost", port)) == 0
+
+
+def start_emulator(ammeter_type: str, port: int) -> None:
+    """Start the emulator of an ammeter and wait until it accepts connections."""
+    if is_listening(port):
+        print(f"Port {port} is already in use; testing the {ammeter_type} ammeter that is listening there.",
+              file=sys.stderr)
+        return
+    if ammeter_type not in EMULATORS:
+        return  # No emulator for this ammeter: it is expected to be running already.
+    threading.Thread(target=EMULATORS[ammeter_type], daemon=True).start()
+    deadline = time.monotonic() + STARTUP_TIMEOUT_SECONDS
+    while not is_listening(port):
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"The {ammeter_type} emulator did not start on port {port}")
+        time.sleep(0.05)
+
+
+def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
+    plan = framework.create_sampling_plan(args.count, args.duration, args.frequency)
+    ammeter_types = [args.ammeter] if args.ammeter else framework.ammeter_types
+
+    # The emulators print every request. Keep that in a file, so that the reports stay readable.
+    framework.log_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    with open(framework.log_dir / "emulators.log", "a", encoding="utf-8") as emulator_log:
+        with redirect_stdout(emulator_log):
+            for ammeter_type in ammeter_types:
+                start_emulator(ammeter_type, framework.config["ammeters"][ammeter_type]["port"])
+                print(f"Testing {ammeter_type}...", file=sys.stderr)
+                results.append(framework.run_test(ammeter_type, plan))
+
+    print("\n\n".join(format_result(result) for result in results))
+    return 0 if all(result["status"] == "completed" for result in results) else 1
+
+
+def parse_arguments(ammeter_types) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Test ammeters and manage the archived results.")
+    commands = parser.add_subparsers(dest="action", required=True)
+
+    run = commands.add_parser("run", help="test one ammeter, or all of them")
+    run.add_argument("--ammeter", choices=ammeter_types)
+    sampling = run.add_argument_group("sampling", "Give two of these, or none to use the config file.")
+    sampling.add_argument("--count", type=int, help="number of measurements")
+    sampling.add_argument("--duration", type=float, help="total duration in seconds")
+    sampling.add_argument("--frequency", type=float, help="sampling frequency in Hz")
+
+    list_runs = commands.add_parser("list", help="list the archived runs")
+    list_runs.add_argument("--ammeter", choices=ammeter_types)
+
+    show = commands.add_parser("show", help="show an archived run")
+    show.add_argument("run_id")
+
+    compare = commands.add_parser("compare", help="compare archived runs of the same ammeter")
+    compare.add_argument("run_ids", nargs="+", metavar="run_id")
+    return parser.parse_args()
+
+
+def main() -> int:
+    framework = AmmeterTestFramework()
+    args = parse_arguments(framework.ammeter_types)
+    try:
+        if args.action == "run":
+            return run_tests(framework, args)
+        if args.action == "list":
+            print(format_run_list(framework.archive.list_runs(args.ammeter)))
+        elif args.action == "show":
+            print(format_result(framework.archive.load(args.run_id)))
+        else:
+            print(format_comparison(framework.archive.compare(args.run_ids)))
+        return 0
+    except (ValueError, RuntimeError, OSError, ArchiveError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

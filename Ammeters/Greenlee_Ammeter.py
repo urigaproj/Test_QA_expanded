@@ -6,7 +6,7 @@ class GreenleeAmmeter(AmmeterEmulatorBase):
     @property
     def get_current_command(self) -> bytes:
         # Define the command to get the current from Greenlee
-        return b'MEASURE_GREENLEE -get_measurement'
+        return b'MEASURE_GREENLEE'
 
     def measure_current(self) -> float:
         voltage = generate_random_float(1.0, 10.0)  # Random voltage (1V - 10V)
