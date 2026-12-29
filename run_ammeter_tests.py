@@ -1,10 +1,24 @@
 """
-Command line for the ammeter testing framework.
+Test ammeters and manage the archived results.
 
-    python run_ammeter_tests.py run [--ammeter NAME] [--count N] [--duration S] [--frequency HZ]
-    python run_ammeter_tests.py list [--ammeter NAME]
-    python run_ammeter_tests.py show RUN_ID
-    python run_ammeter_tests.py compare RUN_ID RUN_ID [RUN_ID ...]
+commands and their options:
+  run                     test the ammeters, save the results and create the plots
+    --ammeter NAME        test only this ammeter: greenlee, entes or circutor (default: all)
+    --count N             number of measurements
+    --duration SECONDS    total duration in seconds
+    --frequency HZ        measurements per second
+                          Give two of these three and the third is calculated,
+                          or none of them to use the values in config/config.yaml.
+  list                    list the archived runs
+    --ammeter NAME        list only the runs of this ammeter
+  show RUN_ID             show the report of an archived run
+  compare RUN_ID RUN_ID   compare two or more archived runs of the same ammeter
+  plot RUN_ID             create the plot of an archived run
+
+examples:
+  python run_ammeter_tests.py run
+  python run_ammeter_tests.py run --ammeter entes --duration 5 --frequency 20
+  python run_ammeter_tests.py list --ammeter greenlee
 """
 import argparse
 import socket
@@ -17,6 +31,7 @@ from main import run_circutor_emulator, run_entes_emulator, run_greenlee_emulato
 from src.testing.report import format_comparison, format_result, format_run_list
 from src.testing.result_archive import ArchiveError
 from src.testing.test_framework import AmmeterTestFramework
+from src.testing.visualizer import PlotError
 
 EMULATORS = {
     "greenlee": run_greenlee_emulator,
@@ -51,6 +66,7 @@ def start_emulator(ammeter_type: str, port: int) -> None:
 def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
     plan = framework.create_sampling_plan(args.count, args.duration, args.frequency)
     ammeter_types = [args.ammeter] if args.ammeter else framework.ammeter_types
+    plots_wanted = framework.visualization_enabled
 
     # The emulators print every request. Keep that in a file, so that the reports stay readable.
     framework.log_dir.mkdir(parents=True, exist_ok=True)
@@ -63,28 +79,49 @@ def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
                 results.append(framework.run_test(ammeter_type, plan))
 
     print("\n\n".join(format_result(result) for result in results))
+    if plots_wanted:
+        print("\nPlots:")
+        for result in results:
+            try:
+                print(f"  {framework.create_plot(result)}")
+            except PlotError as error:
+                print(f"  No plot for {result['run_id']}: {error}")
     return 0 if all(result["status"] == "completed" for result in results) else 1
 
 
 def parse_arguments(ammeter_types) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Test ammeters and manage the archived results.")
-    commands = parser.add_subparsers(dest="action", required=True)
+    # The description at the top of this file is also the --help text.
+    parser = argparse.ArgumentParser(
+        usage="%(prog)s [-h] COMMAND [options]",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    commands = parser.add_subparsers(
+        dest="action", required=True, prog=parser.prog, metavar="COMMAND", help=argparse.SUPPRESS
+    )
 
     run = commands.add_parser("run", help="test one ammeter, or all of them")
-    run.add_argument("--ammeter", choices=ammeter_types)
+    run.add_argument("--ammeter", choices=ammeter_types, help="test only this ammeter (default: all)")
     sampling = run.add_argument_group("sampling", "Give two of these, or none to use the config file.")
     sampling.add_argument("--count", type=int, help="number of measurements")
     sampling.add_argument("--duration", type=float, help="total duration in seconds")
     sampling.add_argument("--frequency", type=float, help="sampling frequency in Hz")
 
     list_runs = commands.add_parser("list", help="list the archived runs")
-    list_runs.add_argument("--ammeter", choices=ammeter_types)
+    list_runs.add_argument("--ammeter", choices=ammeter_types, help="list only the runs of this ammeter")
 
     show = commands.add_parser("show", help="show an archived run")
     show.add_argument("run_id")
 
     compare = commands.add_parser("compare", help="compare archived runs of the same ammeter")
     compare.add_argument("run_ids", nargs="+", metavar="run_id")
+
+    plot = commands.add_parser("plot", help="plot an archived run")
+    plot.add_argument("run_id")
+
+    if len(sys.argv) == 1:
+        parser.print_help(sys.stderr)
+        parser.exit(2)
     return parser.parse_args()
 
 
@@ -98,10 +135,12 @@ def main() -> int:
             print(format_run_list(framework.archive.list_runs(args.ammeter)))
         elif args.action == "show":
             print(format_result(framework.archive.load(args.run_id)))
+        elif args.action == "plot":
+            print(framework.create_plot(framework.archive.load(args.run_id)))
         else:
             print(format_comparison(framework.archive.compare(args.run_ids)))
         return 0
-    except (ValueError, RuntimeError, OSError, ArchiveError) as error:
+    except (ValueError, RuntimeError, OSError, ArchiveError, PlotError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
 

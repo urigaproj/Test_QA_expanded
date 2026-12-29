@@ -22,6 +22,13 @@ analysis:
   visualization:
     enabled: true
     plot_types:
+      - time_series
+      - histogram
+  consistency:
+    # Limits as ratios: 0.30 = 30 %
+    max_variation: 0.30       # standard deviation / mean
+    min_valid_readings: 0.95  # valid readings / all readings
+    max_timing_delay: 0.10    # largest delay / time between two samples
 
 result_management:
   directory: "results"
