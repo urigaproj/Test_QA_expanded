@@ -80,6 +80,7 @@ Each module has one task:
 
 ```text
 run_ammeter_tests.py            command line, starts the emulators
+  emulators.py                  functions that start the emulators
   test_framework.py             runs a test from start to finish
     client.py                   gets one reading
     sampler.py                  decides when to read
@@ -93,11 +94,20 @@ run_ammeter_tests.py            command line, starts the emulators
 The framework does not start the emulators itself; the command line does. It only needs a port and a command, so it
 does not depend on the emulators.
 
+### Ammeters are defined in the configuration
+
+Ammeters are added and removed only in `config.yaml`. Each entry has a name, port and command, and optionally the function
+that starts its emulator, for example `run_greenlee_emulator`. These functions are in `src/testing/emulators.py`. They get
+the port from the configuration, so one function can start several ammeters of the same type. Only a new type of emulator
+needs Python code: a class with its measurement formula and a function that starts it.
+
+The settings are checked before the test starts. For example, two ammeters with the same port are rejected, because the
+second one would otherwise be tested against the emulator of the first.
+
 ### Unified measurement API
 
 All ammeters are tested with `AmmeterTestFramework.run_test(ammeter_type)` and return a result with the same structure.
-The differences between them, port and command, are in `config.yaml`. Another ammeter that uses the same protocol
-can be added there without changing the framework.
+The differences between them are only in `config.yaml`. An added ammeter must use the same protocol as the emulators.
 
 ### Sampling
 
