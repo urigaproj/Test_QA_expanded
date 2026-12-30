@@ -46,50 +46,50 @@ def is_listening(port: int) -> bool:
         return s.connect_ex(("localhost", port)) == 0
 
 
-def get_emulator(ammeter_type: str, function_name: Optional[str]) -> Optional[Callable[[int], None]]:
+def get_emulator(ammeter_name: str, function_name: Optional[str]) -> Optional[Callable[[int], None]]:
     """Return the function that starts the emulator, or None if the ammeter has no emulator."""
     if function_name is None:
         return None
     function = getattr(emulators, str(function_name), None)
     if not inspect.isfunction(function):
-        raise ValueError(f"Unknown emulator {function_name!r} of ammeter {ammeter_type!r}: "
+        raise ValueError(f"Unknown emulator {function_name!r} of ammeter {ammeter_name!r}: "
                          "there is no such function in src/testing/emulators.py")
     return function
 
 
-def start_emulator(ammeter_type: str, port: int, run_emulator: Optional[Callable[[int], None]]) -> None:
+def start_emulator(ammeter_name: str, port: int, run_emulator: Optional[Callable[[int], None]]) -> None:
     """Start the emulator of an ammeter and wait until it accepts connections."""
     if run_emulator is None:
         return  # No emulator for this ammeter: it is expected to be running already.
     if is_listening(port):
-        print(f"Port {port} is already in use; testing the {ammeter_type} ammeter that is listening there.",
+        print(f"Port {port} is already in use; testing the {ammeter_name} ammeter that is listening there.",
               file=sys.stderr)
         return
     threading.Thread(target=run_emulator, args=(port,), daemon=True).start()
     deadline = time.monotonic() + STARTUP_TIMEOUT_SECONDS
     while not is_listening(port):
         if time.monotonic() > deadline:
-            raise RuntimeError(f"The {ammeter_type} emulator did not start on port {port}")
+            raise RuntimeError(f"The {ammeter_name} emulator did not start on port {port}")
         time.sleep(0.05)
 
 
 def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
     plan = framework.create_sampling_plan(args.count, args.duration, args.frequency)
-    ammeter_types = [args.ammeter] if args.ammeter else framework.ammeter_types
+    ammeter_names = [args.ammeter] if args.ammeter else framework.ammeter_names
     plots_wanted = framework.visualization_enabled
     ammeters = framework.config["ammeters"]
     # Look up all emulators first, so that a wrong setting is reported before any sampling.
-    emulator_functions = {name: get_emulator(name, ammeters[name].get("emulator")) for name in ammeter_types}
+    emulator_functions = {name: get_emulator(name, ammeters[name].get("emulator")) for name in ammeter_names}
 
     # The emulators print every request. Keep that in a file, so that the reports stay readable.
     framework.log_dir.mkdir(parents=True, exist_ok=True)
     results = []
     with open(framework.log_dir / "emulators.log", "a", encoding="utf-8") as emulator_log:
         with redirect_stdout(emulator_log):
-            for ammeter_type in ammeter_types:
-                start_emulator(ammeter_type, ammeters[ammeter_type]["port"], emulator_functions[ammeter_type])
-                print(f"Testing {ammeter_type}...", file=sys.stderr)
-                results.append(framework.run_test(ammeter_type, plan))
+            for ammeter_name in ammeter_names:
+                start_emulator(ammeter_name, ammeters[ammeter_name]["port"], emulator_functions[ammeter_name])
+                print(f"Testing {ammeter_name}...", file=sys.stderr)
+                results.append(framework.run_test(ammeter_name, plan))
 
     print("\n\n".join(format_result(result) for result in results))
     if plots_wanted:
@@ -102,7 +102,7 @@ def run_tests(framework: AmmeterTestFramework, args: argparse.Namespace) -> int:
     return 0 if all(result["status"] == "completed" for result in results) else 1
 
 
-def parse_arguments(ammeter_types) -> argparse.Namespace:
+def parse_arguments(ammeter_names) -> argparse.Namespace:
     # The description at the top of this file is also the --help text.
     parser = argparse.ArgumentParser(
         usage="%(prog)s [-h] COMMAND [options]",
@@ -114,14 +114,14 @@ def parse_arguments(ammeter_types) -> argparse.Namespace:
     )
 
     run = commands.add_parser("run", help="test one ammeter, or all of them")
-    run.add_argument("--ammeter", choices=ammeter_types, help="test only this ammeter (default: all)")
+    run.add_argument("--ammeter", choices=ammeter_names, help="test only this ammeter (default: all)")
     sampling = run.add_argument_group("sampling", "Give two of these, or none to use the config file.")
     sampling.add_argument("--count", type=int, help="number of measurements")
     sampling.add_argument("--duration", type=float, help="total duration in seconds")
     sampling.add_argument("--frequency", type=float, help="sampling frequency in Hz")
 
     list_runs = commands.add_parser("list", help="list the archived runs")
-    list_runs.add_argument("--ammeter", choices=ammeter_types, help="list only the runs of this ammeter")
+    list_runs.add_argument("--ammeter", choices=ammeter_names, help="list only the runs of this ammeter")
 
     show = commands.add_parser("show", help="show an archived run")
     show.add_argument("run_id")
@@ -141,7 +141,7 @@ def parse_arguments(ammeter_types) -> argparse.Namespace:
 def main() -> int:
     try:
         framework = AmmeterTestFramework()
-        args = parse_arguments(framework.ammeter_types)
+        args = parse_arguments(framework.ammeter_names)
         if args.action == "run":
             return run_tests(framework, args)
         if args.action == "list":

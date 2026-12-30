@@ -55,7 +55,7 @@ class AmmeterTestFramework:
         self.archive = ResultArchive(results_dir / "runs")
 
     @property
-    def ammeter_types(self) -> List[str]:
+    def ammeter_names(self) -> List[str]:
         return list(self.config["ammeters"])
 
     def create_sampling_plan(
@@ -80,8 +80,8 @@ class AmmeterTestFramework:
         Failed readings are part of the result; they do not raise an exception.
         """
         ammeter_type = ammeter_type.lower()
-        if ammeter_type not in self.ammeter_types:
-            raise ValueError(f"Unknown ammeter {ammeter_type!r}, expected one of: {', '.join(self.ammeter_types)}")
+        if ammeter_type not in self.ammeter_names:
+            raise ValueError(f"Unknown ammeter {ammeter_type!r}, expected one of: {', '.join(self.ammeter_names)}")
         ammeter = self.config["ammeters"][ammeter_type]
         plan = plan or self.create_sampling_plan()
         limits = self.config["analysis"]["consistency"]
