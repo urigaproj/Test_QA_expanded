@@ -44,7 +44,7 @@ class ResultArchive:
             raise ArchiveError(f"Run {run_id} is not a valid test result")
         return result
 
-    def list_runs(self, ammeter_type: Optional[str] = None) -> List[Dict]:
+    def list_runs(self, ammeter_name: Optional[str] = None) -> List[Dict]:
         """Return the archived runs, oldest first. Unreadable files are skipped with a warning."""
         runs = []
         for path in sorted(self.directory.glob("*.json")):
@@ -53,7 +53,7 @@ class ResultArchive:
             except ArchiveError as error:
                 logging.warning("Skipping archived file: %s", error)
                 continue
-            if ammeter_type is None or result["ammeter_type"] == ammeter_type.lower():
+            if ammeter_name is None or result["ammeter_type"] == ammeter_name.lower():
                 runs.append(result)
         return runs
 
@@ -65,9 +65,9 @@ class ResultArchive:
         if len(run_ids) < 2:
             raise ArchiveError("At least two runs are needed for a comparison")
         runs = [self.load(run_id) for run_id in run_ids]
-        ammeter_types = sorted({run["ammeter_type"] for run in runs})
-        if len(ammeter_types) > 1:
-            raise ArchiveError(f"Only runs of the same ammeter can be compared, got: {', '.join(ammeter_types)}")
+        ammeter_names = sorted({run["ammeter_type"] for run in runs})
+        if len(ammeter_names) > 1:
+            raise ArchiveError(f"Only runs of the same ammeter can be compared, got: {', '.join(ammeter_names)}")
 
         baseline = runs[0]["statistics"]
         return [
