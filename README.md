@@ -52,7 +52,7 @@ To only check that the emulators respond, run `python main.py`. It requests one 
 
 | Option | Meaning |
 |---|---|
-| `--ammeter NAME` | Test only `greenlee`, `entes` or `circutor` (default: all) |
+| `--ammeter NAME` | Test only this ammeter from `config.yaml`, for example `greenlee` (default: all) |
 | `--count N` | Number of measurements |
 | `--duration SECONDS` | Total duration |
 | `--frequency HZ` | Measurements per second |
@@ -89,10 +89,31 @@ The settings are in `config/config.yaml`:
 | Section | Content |
 |---|---|
 | `testing.sampling` | Duration and frequency. The number of measurements is calculated from them. |
-| `ammeters` | Port and command of each ammeter |
+| `ammeters` | Name, port, command and emulator of each ammeter |
 | `analysis.visualization` | Turns the plots on or off and selects the plot types: `time_series`, `histogram` |
 | `analysis.consistency` | Limits of the consistency checks |
 | `result_management` | Folder for the results |
+
+### Adding or removing an ammeter
+
+Only `config.yaml` has to be changed. To remove an ammeter, delete its entry or comment it out. To add one, add an entry.
+For example, this adds a second Greenlee ammeter:
+
+```yaml
+ammeters:
+  greenlee_2:
+    port: 5004
+    command: "MEASURE_GREENLEE"
+    emulator: "run_greenlee_emulator"
+```
+
+- The name must be unique and use only lowercase letters, digits, `_` and `-`. Every ammeter needs its own port.
+- `emulator` is the function in `src/testing/emulators.py` that starts the emulator. Leave it out if the ammeter is already
+  running.
+- A completely new type of emulator first needs its own class in `Ammeters/`, based on `AmmeterEmulatorBase`, and a
+  function in `src/testing/emulators.py` that starts it.
+
+`main.py` is a separate, simple check. It always uses the three original ammeters and does not read `config.yaml`.
 
 ## Results
 
@@ -181,6 +202,7 @@ Ammeters/
   client.py                 Requests measurements from an ammeter
 src/testing/
   test_framework.py         AmmeterTestFramework: the interface for testing any ammeter
+  emulators.py              Functions that start the emulators
   sampler.py                Sampling plan and timing
   result_analyzer.py        Statistics
   consistency.py            Consistency checks

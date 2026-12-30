@@ -1,4 +1,5 @@
 import platform
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,15 +18,37 @@ from .visualizer import create_plot, validate_plot_types
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
+def validate_ammeters(ammeters: Dict[str, Dict]) -> None:
+    """Raise ValueError unless there is at least one ammeter and all of them have usable settings."""
+    if not isinstance(ammeters, dict) or not ammeters:
+        raise ValueError("The config file must define at least one ammeter under `ammeters`")
+    names_by_port = {}
+    for name, settings in ammeters.items():
+        # The name becomes part of the run ID, which is also a file name.
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9_-]+", name):
+            raise ValueError(f"Invalid ammeter name {name!r}: use only lowercase letters, digits, '_' and '-'")
+        if not isinstance(settings, dict):
+            raise ValueError(f"Ammeter {name!r} needs a port and a command")
+        port, command = settings.get("port"), settings.get("command")
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValueError(f"Ammeter {name!r} needs a port from 1 to 65535, got {port!r}")
+        if not isinstance(command, str) or not command:
+            raise ValueError(f"Ammeter {name!r} needs a command, got {command!r}")
+        if port in names_by_port:
+            raise ValueError(f"Ammeters {names_by_port[port]!r} and {name!r} use the same port {port}")
+        names_by_port[port] = name
+
+
 class AmmeterTestFramework:
     """
     Single interface for testing every ammeter defined in the configuration.
-    A new ammeter type only needs a port and a command under `ammeters` in the config file.
+    An ammeter is added or removed under `ammeters` in the config file.
     """
 
     def __init__(self, config_path: str = "config/config.yaml"):
         # Relative paths are resolved from the project root, so the working directory does not matter.
-        self.config = load_config(str(PROJECT_ROOT / config_path))
+        self.config = load_config(str(PROJECT_ROOT / config_path)) or {}
+        validate_ammeters(self.config.get("ammeters"))
         results_dir = PROJECT_ROOT / self.config["result_management"]["directory"]
         self.log_dir = results_dir / "logs"
         self.plot_dir = results_dir / "plots"
