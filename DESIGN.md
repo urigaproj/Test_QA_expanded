@@ -67,6 +67,19 @@ measurement, has no timeout and does not handle connection errors.
 **Fix:** Added `read_current`, which returns the value as a number and raises `AmmeterError` if a reading fails.
 The original function is unchanged and still used by `main.py`.
 
+### 2.6 Restarting the emulators on Linux and macOS
+
+**Problem:** Linux and macOS keep a port reserved for a while after it was used, so starting the emulators again right
+after a run could fail. The comment in `main.py` about problems restarting the servers points to this.
+
+**Fix:** `base_ammeter.py` sets the socket option `SO_REUSEADDR` on these systems. Windows does not need it.
+
+### 2.7 matplotlib version
+
+**Problem:** `requirements.txt` allowed matplotlib 3.4, but the plots use features added in version 3.6.
+
+**Fix:** Raised the minimum version to 3.6.
+
 ### Left unchanged
 
 `examples/run_tests.py` does not work, because it calls `run_test()` without an ammeter. The original README says not to
@@ -173,5 +186,8 @@ The framework was tested manually on Windows 11 with Python 3.12:
 - Saved statistics and consistency values compared with a separate calculation from the saved readings
 - Ammeter faults: not running, wrong command, no answer, invalid or incomplete answers, and occasional failures
 - Retrieving, comparing and plotting archived runs, including unknown and invalid run IDs
+
+The GitHub Actions workflow `.github/workflows/cross-platform.yml` runs `main.py` and the framework on Linux, Windows and
+macOS after every push. It runs the framework twice in a row to check that the emulators can be restarted.
 
 There is no automated test suite. It would be the next improvement, followed by the accuracy assessment.
