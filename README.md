@@ -209,6 +209,8 @@ src/testing/
   visualizer.py             Plots
   result_archive.py         Saves, loads, lists and compares runs
   report.py                 Text reports
+.github/workflows/
+  cross-platform.yml        Runs the project on Linux, Windows and macOS
 src/utils/
   config.py                 Loads the configuration
   logger.py                 Log file of a run

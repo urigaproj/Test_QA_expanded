@@ -1,0 +1,55 @@
+# Runs the project on Linux, Windows and macOS.
+name: Cross-platform check
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false  # A failure on one system must not hide the results of the others.
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The Greenlee emulator prints the ohm sign, which redirected output on Windows cannot show otherwise.
+      PYTHONIOENCODING: utf-8
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the libraries
+        run: python -m pip install -r requirements.txt
+
+      - name: main.py returns data from all three ammeters
+        run: |
+          python main.py | tee main_output.txt
+          test "$(grep -c 'Received current measurement' main_output.txt)" -eq 3
+
+      - name: Run the testing framework
+        run: python run_ammeter_tests.py run
+
+      - name: Run it again immediately (the ports must be free again)
+        run: python run_ammeter_tests.py run
+
+      - name: List the archived runs
+        run: python run_ammeter_tests.py list
+
+      - name: Keep the results and plots for download
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.os }}
+          path: results/
